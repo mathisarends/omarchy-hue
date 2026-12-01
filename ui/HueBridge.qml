@@ -76,7 +76,7 @@ Item {
         zones.map((zone) => Hue.groupKey("zone", zone.id)))
     }
     showChange(keys, { on: on })
-    send(keyOf(kind, group), Hue.controlArgs(kind, group.id, on ? "on" : "off", Hue.fadeArgs(fade)), Hue.GROUP_GAP_MS)
+    send(keyOf(kind, group), Hue.controlArgs(kind, group.id, [on ? "--on" : "--off", ...Hue.fadeArgs(fade)]), Hue.GROUP_GAP_MS)
   }
 
   function togglePower(kind, group) {
@@ -89,7 +89,7 @@ Item {
     }
     const percent = Math.max(1, Hue.clampPercent(value))
     showChange([keyOf(kind, group)], { on: true, brightness: percent })
-    send(keyOf(kind, group), Hue.controlArgs(kind, group.id, "brightness", [String(percent)]), Hue.GROUP_GAP_MS)
+    send(keyOf(kind, group), Hue.controlArgs(kind, group.id, ["--brightness", String(percent)]), Hue.GROUP_GAP_MS)
   }
 
   function nudge(kind, group, delta) {

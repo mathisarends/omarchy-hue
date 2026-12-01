@@ -7,7 +7,7 @@ export const MAX_COMMANDS = 8
 
 // huego commands a favorite may run. setup, events and completion are
 // interactive or long-running and make no sense behind a button.
-export const FAVORITE_COMMANDS = ["light", "room", "zone", "home", "scene", "smart-scene", "automation", "sensor", "api"]
+export const FAVORITE_COMMANDS = ["light", "room", "zone", "home", "scene", "smart-scene", "automation", "device", "sensor", "api"]
 
 export interface Favorite {
   label: string
@@ -121,12 +121,12 @@ export const FAVORITES_TEMPLATE = [
   "# Run several commands in a row by separating them with ;",
   "# Anything huego can do works, see `huego --help`. Some ideas:",
   "#",
-  "# Good night  = home off -t 10",
+  "# Good night  = home update --off -t 10",
   "# Movie       = scene activate \"Living room/Dimmed\" -t 2",
-  "# Focus       = room on Office -b 100 ; room temperature Office 5000",
-  "# Warm desk   = light color \"Desk Lamp\" warm_white -b 60",
+  "# Focus       = room update Office -b 100 ; room update Office --temperature 5000",
+  "# Warm desk   = light update \"Desk Lamp\" --color warm_white -b 60",
   "",
-  "All on      = home on -b 80 -t 1",
-  "Good night  = home off -t 10",
+  "All on      = home update --on -b 80 -t 1",
+  "Good night  = home update --off -t 10",
   "",
 ].join("\n")

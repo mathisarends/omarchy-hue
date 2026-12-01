@@ -28,8 +28,8 @@ describe("findGroup", () => {
 
 describe("command lines", () => {
   it("leave the id out for the home", () => {
-    assert.deepEqual(controlArgs("home", "ignored", "off", fadeArgs(3)), ["home", "off", "-t", "3", "--json"])
-    assert.deepEqual(controlArgs("room", "abc", "brightness", ["40"]), ["room", "brightness", "abc", "40", "--json"])
+    assert.deepEqual(controlArgs("home", "ignored", ["--off", ...fadeArgs(3)]), ["home", "update", "--off", "-t", "3", "--json"])
+    assert.deepEqual(controlArgs("room", "abc", ["--brightness", "40"]), ["room", "update", "abc", "--brightness", "40", "--json"])
   })
 
   it("fade only when asked to", () => {
