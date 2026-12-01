@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hue for Omarchy · Panel demo</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.45 "IBM Plex Mono", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(100%, 440px); margin: 8px auto; color: #ede8dd; }
+  button, input { font: inherit; color: inherit; }
+  button { background: transparent; border: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #ffc781; outline-offset: -2px; }
+  .bar, section, dialog { background: #191b1d; border: 1px solid #51514d; }
+  .bar, header, footer, .labels { display: flex; align-items: center; gap: 10px; }
+  .bar { padding: 3px 12px; justify-content: space-between; border-radius: 6px; color: #c4c0b7; font-size: 13px; }
+  #bulb { color: #ffd091; padding: 4px 8px; }
+  section { border-radius: 6px; padding: 16px; margin-top: 6px; }
+  header, footer { justify-content: space-between; }
+  h1, h2 { font-size: 19px; margin: 0; }
+  small, footer, .scene, .digit { font-size: 12px; color: #b7b7ad; }
+  #rows { margin: 14px 0; }
+  .row { position: relative; border-left: 2px solid transparent; margin: 3px 0; padding: 9px 10px 11px; }
+  .row:last-child { border-top: 1px solid #414345; margin-top: 9px; }
+  .row.selected { background: #292b2b; border-left-color: #ffc781; }
+  .name { text-align: left; flex: 1; padding: 0; }
+  .name::after { content: ""; position: absolute; inset: 0; touch-action: pan-y; }
+  .scene { position: relative; padding: 3px 2px; }
+  .level { min-width: 4ch; text-align: right; }
+  .digit { width: 1ch; }
+  .track { height: 4px; background: #414345; margin: 9px 0 0 20px; }
+  .fill { height: 100%; background: #d3d1c5; }
+  .selected .fill { background: #ffc781; }
+  .off .name, .off .level { color: #a7a89f; }
+  footer { flex-wrap: wrap; }
+  dialog { width: min(300px, 90%); padding: 16px; color: #ede8dd; border-radius: 5px; }
+  dialog::backdrop { background: #101113b8; }
+  dialog input { width: 100%; margin: 10px 0; background: #232527; border: 1px solid #777; padding: 6px; }
+  #choices button { width: 100%; text-align: left; padding: 6px; }
+  #choices .highlight { background: #343531; }
+</style>
+<main>
+  <div class="bar"><span>Omarchy</span><button id="bulb" aria-controls="panel" aria-expanded="true" aria-label="Toggle Hue panel">💡 Hue</button></div>
+  <section id="panel" aria-label="Hue panel">
+    <header><h1>Hue</h1><small id="summary"></small></header>
+    <div id="rows"></div>
+    <footer><span>↑↓ move · ←→ dim · Enter switch</span><span>S scenes</span></footer>
+  </section>
+  <dialog aria-labelledby="scene-title">
+    <header><h2 id="scene-title"></h2><button id="back" aria-label="Close scenes">×</button></header>
+    <input id="search" aria-label="Find a scene" placeholder="Find a scene…" autocomplete="off">
+    <div id="choices"></div>
+    <small>↑↓ select · Enter apply · Esc back</small>
+  </dialog>
+</main>
+<script>
+  const rooms = [
+    { name: 'Office', on: true, level: 75, scene: 'Concentrate' },
+    { name: 'Living room', on: true, level: 40, scene: 'Relax' },
+    { name: 'Bedroom', on: false, level: 20, scene: '' }
+  ];
+  const scenes = { Concentrate: 75, Read: 90, Relax: 40, Nightlight: 8 };
+  const home = rooms.length;
+  const byId = id => document.getElementById(id);
+  const panel = byId('panel');
+  const dialog = document.querySelector('dialog');
+  const search = byId('search');
+  let selected = 0;
+  let highlighted = 0;
+  let matches = [];
+
+  const rows = [...rooms.map(room => room.name), 'Whole home'].map((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = '<div class="labels"><span class="digit"></span><button class="name"></button><span class="level"></span></div><div class="track"><div class="fill"></div></div>';
+    row.querySelector('.digit').textContent = i === home ? '0' : i + 1;
+    const toggle = row.querySelector('.name');
+    toggle.textContent = name;
+    let startX = null;
+    let dragged = false;
+    toggle.onpointerdown = event => {
+      if (event.button !== 0) return;
+      select(i);
+      startX = event.clientX;
+      dragged = false;
+      toggle.setPointerCapture(event.pointerId);
+    };
+    toggle.onpointermove = event => {
+      if (startX === null || (!dragged && Math.abs(event.clientX - startX) < 6)) return;
+      dragged = true;
+      const rail = row.querySelector('.track').getBoundingClientRect();
+      dim(100 * (event.clientX - rail.left) / rail.width);
+    };
+    toggle.onlostpointercapture = () => { startX = null; };
+    toggle.onclick = event => {
+      select(i);
+      if (!dragged || event.detail === 0) power();
+      dragged = false;
+    };
+    if (i !== home) {
+      const button = document.createElement('button');
+      button.className = 'scene';
+      row.querySelector('.level').before(button);
+      button.onclick = () => openScenes(i);
+      row.oncontextmenu = event => { event.preventDefault(); openScenes(i); };
+    }
+    row.onfocusin = () => { selected = i; render(); };
+    byId('rows').append(row);
+    return row;
+  });
+
+  function state(i) {
+    if (i !== home) return rooms[i];
+    const lit = rooms.filter(room => room.on);
+    return { on: !!lit.length, level: Math.round(lit.reduce((sum, room) => sum + room.level, 0) / (lit.length || 1)) };
+  }
+  function render() {
+    byId('summary').textContent = rooms.filter(room => room.on).length + ' of ' + rooms.length + ' rooms on';
+    rows.forEach((row, i) => {
+      const { on, level, scene } = state(i);
+      row.classList.toggle('selected', selected === i);
+      row.classList.toggle('off', !on);
+      row.querySelector('.level').textContent = on ? level + '%' : 'Off';
+      row.querySelector('.fill').style.width = (on ? level : 0) + '%';
+      row.querySelector('.name').setAttribute('aria-pressed', on);
+      if (i !== home) row.querySelector('.scene').textContent = (on && scene || 'Scenes') + ' ›';
+    });
+  }
+  function select(i) {
+    selected = (i + rows.length) % rows.length;
+    rows[selected].querySelector('.name').focus({ preventScroll: true });
+    render();
+  }
+  function targets() { return selected === home ? rooms : [rooms[selected]]; }
+  function power(on = !state(selected).on) {
+    for (const room of targets()) room.on = on;
+    render();
+  }
+  function dim(value) {
+    for (const room of targets()) {
+      room.on = true;
+      room.level = Math.max(1, Math.min(100, Math.round(value)));
+      room.scene = '';
+    }
+    render();
+  }
+  function applyScene(name) {
+    if (!name) return;
+    Object.assign(rooms[selected], { on: true, level: scenes[name], scene: name });
+    if (dialog.open) dialog.close();
+    render();
+  }
+  function showChoices() {
+    const list = byId('choices');
+    list.replaceChildren();
+    matches.forEach((name, i) => {
+      const button = document.createElement('button');
+      button.textContent = name + (state(selected).on && state(selected).scene === name ? ' ✓' : '');
+      button.classList.toggle('highlight', i === highlighted);
+      button.onclick = () => applyScene(name);
+      list.append(button);
+    });
+    if (!matches.length) list.textContent = 'No matching scenes';
+  }
+  function openScenes(i) {
+    if (i === home) return;
+    select(i);
+    byId('scene-title').textContent = rooms[i].name + ' · Scenes';
+    search.value = '';
+    matches = Object.keys(scenes);
+    highlighted = Math.max(0, matches.indexOf(rooms[i].scene));
+    showChoices();
+    dialog.showModal();
+    search.focus();
+  }
+  search.oninput = () => {
+    matches = Object.keys(scenes).filter(name => name.toLowerCase().includes(search.value.trim().toLowerCase()));
+    highlighted = 0;
+    showChoices();
+  };
+  search.onkeydown = event => {
+    if (event.key === 'Enter') applyScene(matches[highlighted]);
+    else if (['ArrowDown', 'ArrowUp'].includes(event.key) && matches.length) {
+      highlighted = (highlighted + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+      showChoices();
+    } else return;
+    event.preventDefault();
+  };
+  byId('back').onclick = () => dialog.close();
+  dialog.onclose = () => select(selected);
+  byId('bulb').onclick = () => {
+    panel.hidden = !panel.hidden;
+    byId('bulb').setAttribute('aria-expanded', !panel.hidden);
+    if (panel.hidden) byId('bulb').focus();
+    else select(selected);
+  };
+  document.onkeydown = event => {
+    if (event.defaultPrevented || dialog.open || panel.hidden || event.altKey || event.ctrlKey || event.metaKey) return;
+    const key = event.key;
+    if (key === 'j' || key === 'ArrowDown') select(selected + 1);
+    else if (key === 'k' || key === 'ArrowUp') select(selected - 1);
+    else if (key === 'g' || key === 'Home') select(0);
+    else if (key === 'G' || key === 'End') select(home);
+    else if (event.shiftKey && ['ArrowLeft', 'ArrowRight'].includes(key) && selected !== home) {
+      const names = Object.keys(scenes);
+      const index = names.indexOf(state(selected).scene);
+      const next = key === 'ArrowRight' ? index + 1 : (index < 0 ? -1 : index - 1);
+      applyScene(names[(next + names.length) % names.length]);
+    } else if (['h', 'ArrowLeft', 'l', 'ArrowRight'].includes(key)) {
+      const room = state(selected);
+      dim((room.on ? room.level : 0) + (['l', 'ArrowRight'].includes(key) ? 5 : -5));
+    } else if (key === 's' || key === 'o') openScenes(selected);
+    else if (/^[0-3]$/.test(key)) { select(key === '0' ? home : Number(key) - 1); power(); }
+    else if (key === 'a' || key === 'A') { rooms.forEach(room => { room.on = key === 'A'; }); render(); }
+    else if (key === 'Escape' || key === 'q') byId('bulb').click();
+    else if ((key === 'Enter' || key === ' ') && !event.target.closest('button')) power();
+    else return;
+    event.preventDefault();
+  };
+  render();
+</script>
+</html>

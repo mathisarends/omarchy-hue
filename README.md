@@ -4,7 +4,19 @@ Philips Hue in the [Omarchy](https://omarchy.org) bar. One bulb icon, one
 keyboard-first panel: switch rooms and zones, set brightness, pick scenes and
 run your own favorites without touching the mouse.
 
-It is a native omarchy-shell plugin (QML) and talks to the bridge through
+<details open>
+<summary>💡 Hue · Panel preview</summary>
+
+<img src="docs/hue-panel.gif" width="440" alt="The Hue demo panel dims the living room, searches for the Read scene, applies it at 90%, then switches on the bedroom.">
+
+</details>
+
+**Try it yourself.** Open [the standalone demo](docs/hue-demo.html) in your
+browser. On GitHub, use **Download raw file** first. Click a room to switch it,
+drag across its row to dim it, or press `s` and type a scene name. The demo
+uses three simulated rooms and works offline.
+
+The native omarchy-shell plugin (QML) talks to the bridge through
 [huego](https://github.com/mathisarends/huego), a small Hue CLI. Changes made
 anywhere else, like the Hue app, a switch or a sensor, show up live.
 
