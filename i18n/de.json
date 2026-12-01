@@ -4,6 +4,15 @@
   "target.notFound": "%1 nicht gefunden",
 
   "group.off": "Aus",
+  "group.on": "An",
+  "group.home": "Ganzes Haus",
+  "meta.roomsOn": { "one": "%1 von %2 Raum an", "other": "%1 von %2 Räumen an" },
+  "section.scenes": "Szenen",
+  "scenes.search": "Szene suchen …",
+  "scenes.noMatch": "Keine passende Szene",
+  "scenes.keys": "↑↓ wählen   Enter anwenden   Esc zurück",
+  "hint.gestures": "Klick schaltet · Ziehen dimmt",
+  "hint.cycle": "Szene wechseln",
   "group.lights": { "one": "%1 von %2 Lampe", "other": "%1 von %2 Lampen" },
 
   "meta.loading": "Verbinde",

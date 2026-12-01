@@ -110,6 +110,15 @@ export function scenesFor(scenes: Scene[], groupName: string): Scene[] {
   return scenes.filter((scene) => scene.group.toLowerCase() === key)
 }
 
+/** Cycle in the same order as the picker. With no active scene, start at the nearest end. */
+export function nextScene(scenes: Scene[], activeId: string, direction: number): Scene | undefined {
+  const index = scenes.findIndex((scene) => scene.id === activeId)
+  if (index < 0) {
+    return direction > 0 ? scenes[0] : scenes[scenes.length - 1]
+  }
+  return scenes[(index + direction + scenes.length) % scenes.length]
+}
+
 /**
  * What a line from `huego events --json` means for the panel: "scenes" when
  * scenes, rooms or zones changed, "state" for any other event, "" for noise.

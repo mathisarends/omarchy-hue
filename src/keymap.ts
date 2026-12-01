@@ -12,11 +12,11 @@
 
 export type Action =
   | "down" | "up" | "left" | "right" | "first" | "last"
-  | "activate" | "expand" | "close"
+  | "activate" | "expand" | "close" | "toggleHome" | "nextScene" | "previousScene"
   | "allOff" | "allOn" | "refresh" | "editFavorites"
 
-/** "favorites" is special: its n-th key runs the n-th favorite. */
-export type Binding = Action | "favorites"
+/** Room and favorite bindings assign one key per slot in display or file order. */
+export type Binding = Action | "rooms" | "favorites"
 
 export const DEFAULT_KEYS: Readonly<Record<Binding, string>> = {
   down: "j Down",
@@ -26,13 +26,17 @@ export const DEFAULT_KEYS: Readonly<Record<Binding, string>> = {
   first: "g Home",
   last: "G End",
   activate: "Return Enter Space",
-  expand: "o s",
+  expand: "s o",
+  nextScene: "shift+Right",
+  previousScene: "shift+Left",
+  toggleHome: "0",
   close: "q",
   allOff: "a",
   allOn: "A",
   refresh: "r",
   editFavorites: "e",
-  favorites: "1 2 3 4 5 6 7 8 9",
+  rooms: "1 2 3 4 5 6 7 8 9",
+  favorites: "alt+1 alt+2 alt+3 alt+4 alt+5 alt+6 alt+7 alt+8 alt+9",
 }
 
 export const MAX_KEYS_PER_BINDING = 12
@@ -169,6 +173,7 @@ export interface Keymap {
   actions: Record<string, Action>
   /** Canonical key -> favorite index. */
   favorites: Record<string, number>
+  rooms: Record<string, number>
 }
 
 /** Builds the keymap from the "keys" setting; actions left out keep their defaults. */
@@ -177,9 +182,9 @@ export function parseKeymap(setting: unknown): Keymap {
   const keysOf = (binding: Binding): string[] =>
     parseBinding(hasKey(custom, binding) ? custom[binding] : DEFAULT_KEYS[binding])
 
-  const keymap: Keymap = { actions: {}, favorites: {} }
+  const keymap: Keymap = { actions: {}, favorites: {}, rooms: {} }
   for (const binding of Object.keys(DEFAULT_KEYS) as Binding[]) {
-    if (binding === "favorites") {
+    if (binding === "favorites" || binding === "rooms") {
       continue
     }
     for (const key of keysOf(binding)) {
@@ -187,18 +192,22 @@ export function parseKeymap(setting: unknown): Keymap {
       keymap.actions[key] ??= binding
     }
   }
-  keysOf("favorites").forEach((key, index) => {
-    // An action wins over a favorite slot on the same key.
-    if (!hasKey(keymap.actions, key)) {
-      keymap.favorites[key] = index
-    }
-  })
+  // An existing explicit favorite binding keeps its key after the upgrade.
+  const slots: ("rooms" | "favorites")[] = hasKey(custom, "favorites") ? ["favorites", "rooms"] : ["rooms", "favorites"]
+  for (const slot of slots) {
+    keysOf(slot).forEach((key, index) => {
+      if (lookupKey(keymap, key).type === "none") {
+        keymap[slot][key] = index
+      }
+    })
+  }
   return keymap
 }
 
 export type KeyResult =
   | { type: "action"; action: Action }
   | { type: "favorite"; index: number }
+  | { type: "room"; index: number }
   | { type: "none" }
 
 export function lookupKey(keymap: Keymap, key: string): KeyResult {
@@ -207,6 +216,9 @@ export function lookupKey(keymap: Keymap, key: string): KeyResult {
   }
   if (hasKey(keymap.favorites, key)) {
     return { type: "favorite", index: keymap.favorites[key] }
+  }
+  if (hasKey(keymap.rooms, key)) {
+    return { type: "room", index: keymap.rooms[key] }
   }
   return { type: "none" }
 }
@@ -222,33 +234,6 @@ export function keyLabel(keymap: Keymap, action: Action): string {
   return prefix.join("") + (DISPLAY_NAMES[name] ?? name)
 }
 
-export interface KeyHint {
-  /** "j/k" */
-  keys: string
-  /** Translation key of what the keys do. */
-  label: string
-}
-
-const HINTS: readonly (readonly [readonly Action[], string])[] = [
-  [["down", "up"], "hint.move"],
-  [["left", "right"], "hint.brightness"],
-  [["activate"], "hint.toggle"],
-  [["expand"], "hint.scenes"],
-  [["allOff"], "hint.allOff"],
-]
-
-/** The hint line at the bottom of the panel; actions without a key are left out. */
-export function keyHints(keymap: Keymap): KeyHint[] {
-  return HINTS
-    .map(([actions, label]) => ({
-      keys: actions.map((action) => keyLabel(keymap, action)).filter((key) => key !== "").join("/"),
-      label,
-    }))
-    .filter((hint) => hint.keys !== "")
-}
-
-/** The key that runs a favorite, written for people, or "". */
-export function favoriteKeyLabel(keymap: Keymap, index: number): string {
-  const key = Object.keys(keymap.favorites).find((candidate) => keymap.favorites[candidate] === index) ?? ""
-  return key.length === 1 ? key : ""
+export function roomKeyLabel(keymap: Keymap, index: number): string {
+  return Object.keys(keymap.rooms).find((key) => keymap.rooms[key] === index) ?? ""
 }

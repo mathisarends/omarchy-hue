@@ -4,6 +4,15 @@
   "target.notFound": "%1 not found",
 
   "group.off": "Off",
+  "group.on": "On",
+  "group.home": "Whole home",
+  "meta.roomsOn": { "one": "%1 of %2 room on", "other": "%1 of %2 rooms on" },
+  "section.scenes": "Scenes",
+  "scenes.search": "Find a scene…",
+  "scenes.noMatch": "No matching scenes",
+  "scenes.keys": "↑↓ select   Enter apply   Esc back",
+  "hint.gestures": "Click to switch · Drag to dim",
+  "hint.cycle": "change scene",
   "group.lights": { "one": "%1 of %2 light", "other": "%1 of %2 lights" },
 
   "meta.loading": "Connecting",

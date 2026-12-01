@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Hue",
-    "description": "One bulb in the bar. Click for a keyboard-first panel with every room and zone, their scenes and brightness, and your own favorites.",
+    "description": "Room and whole-home dimmers with direct shortcuts and searchable scenes.",
     "category": "Home",
     "aliases": ["hue", "lights", "philips-hue"],
     "defaultSection": "right",
@@ -23,7 +23,7 @@
       "step": 5,
       "transition": 0,
       "showPercent": false,
-      "showZones": true,
+      "showZones": false,
       "showHints": true,
       "favoritesFile": "",
       "huego": "huego",
@@ -34,7 +34,7 @@
       { "key": "step", "type": "integer", "label": "Brightness step (%)", "min": 1, "max": 25, "step": 1, "defaultValue": 5, "description": "How far one scroll notch or one arrow key moves the brightness." },
       { "key": "transition", "type": "integer", "label": "Fade (seconds)", "min": 0, "max": 10, "step": 1, "defaultValue": 0, "description": "Fade time for switching, dimming and scenes. 0 keeps the bridge default." },
       { "key": "showPercent", "type": "boolean", "label": "Show brightness in the bar", "defaultValue": false },
-      { "key": "showZones", "type": "boolean", "label": "Show zones", "defaultValue": true },
+      { "key": "showZones", "type": "boolean", "label": "Show zones", "defaultValue": false },
       { "key": "showHints", "type": "boolean", "label": "Show key hints", "defaultValue": true, "description": "The short shortcut line at the bottom of the panel." },
       { "key": "favoritesFile", "type": "path", "label": "Favorites file", "defaultValue": "", "description": "Defaults to ~/.config/omarchy/hue/favorites.conf." },
       { "key": "huego", "type": "string", "label": "huego command", "defaultValue": "huego", "description": "Name or full path of the huego binary." }

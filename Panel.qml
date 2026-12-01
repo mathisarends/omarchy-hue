@@ -26,7 +26,7 @@ Panel {
   readonly property int step: Util.clamp(Math.round(Number(setting("step", 5)) || 5), 1, 25)
   readonly property real fade: Math.max(0, Number(setting("transition", 0)) || 0)
   readonly property bool showPercent: setting("showPercent", false) === true
-  readonly property bool showZones: setting("showZones", true) !== false
+  readonly property bool showZones: setting("showZones", false) === true
   readonly property bool showHints: setting("showHints", true) !== false
   readonly property var keymap: Hue.parseKeymap(setting("keys", null))
   readonly property string favoritesPath: expandHome(String(setting("favoritesFile", "") || "").trim())
@@ -73,6 +73,11 @@ Panel {
   readonly property var bridge: hueBridge
   readonly property var favorites: favoritesFile
   readonly property var cursor: panelCursor
+  // Keep the bar's preferred room at the first key on this machine.
+  readonly property var panelRooms: target.kind === "room" && targetGroup
+    ? [targetGroup, ...hueBridge.rooms.filter(room => room.id !== targetGroup.id)]
+    : hueBridge.rooms
+  readonly property var panelZones: showZones ? hueBridge.zones : []
 
   Leadership {
     id: leadership
@@ -82,7 +87,7 @@ Panel {
   HueBridge {
     id: hueBridge
     huego: root.huego
-    showZones: root.showZones
+    showZones: root.showZones || root.target.kind === "zone"
     fade: root.fade
     leader: leadership.leader
     fastRetry: root.opened
@@ -98,15 +103,10 @@ Panel {
 
   PanelCursor {
     id: panelCursor
-    stops: Hue.cursorStops({
-      connected: hueBridge.connected,
-      statusActions: root.setupActions.length,
-      favorites: favoritesFile.entries.length,
-      rooms: hueBridge.rooms,
-      zones: root.showZones ? hueBridge.zones : [],
-      scenes: hueBridge.scenes,
-      expandedKey: root.expandedKey,
-    })
+    stops: hueBridge.connected
+      ? root.panelRooms.map(room => Hue.groupKey("room", room.id))
+        .concat(root.panelZones.map(zone => Hue.groupKey("zone", zone.id)), ["home"])
+      : root.setupActions.map((action, index) => "status:" + index)
   }
 
   HueIpc {
@@ -147,18 +147,6 @@ Panel {
 
   function editFavorites() {
     favoritesFile.edit()
-  }
-
-  // ---- The open room or zone ----
-
-  property string expandedKey: ""
-
-  function toggleExpanded(key) {
-    expandedKey = expandedKey === key ? "" : key
-    if (expandedKey !== "") {
-      // Scenes change rarely; look again whenever a row opens.
-      hueBridge.scenesStale = true
-    }
   }
 
   // ---- Setup: what to offer while huego is not connected ----
@@ -285,7 +273,7 @@ Panel {
     }
     hueBridge.refresh(true)
     favoritesFile.reload()
-    panelCursor.reset(hueBridge.connected ? "target" : "")
+    panelCursor.selected = ""
   }
 
   KeyboardPanel {

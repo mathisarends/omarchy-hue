@@ -1,244 +1,224 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import qs.Commons
+import qs.Ui
 import "../lib/hue.js" as Hue
 
-// Everything inside the panel. Keys move the shared cursor; each section
-// draws one part of what the bridge reported.
 HueKeys {
   id: content
-
   required property var widget
   readonly property var bridge: widget.bridge
   readonly property var cursor: widget.cursor
+  readonly property var stop: cursor.current.split(":")
+  readonly property string kind: stop[0]
+  readonly property var group: bridge.connected ? bridge.groupFor(kind, stop[1] || "") : null
+
+  // Keep the picker attached to its original group across live room updates.
+  property string sceneKey: ""
+  readonly property var sceneStop: sceneKey.split(":")
+  readonly property var sceneGroup: sceneStop.length === 2 && bridge.connected
+    ? bridge.groupFor(sceneStop[0], sceneStop[1]) : null
+  onSceneGroupChanged: {
+    if (!sceneGroup && sceneKey) {
+      closeScenes()
+    }
+  }
 
   keymap: widget.keymap
-  implicitHeight: column.implicitHeight
+  Keys.enabled: !picker.active
+  implicitHeight: Math.max(column.implicitHeight, picker.item?.implicitHeight || 0)
   anchors.fill: parent
 
+  function openScenes(kind, group) {
+    if (group && (kind === "room" || kind === "zone")) {
+      sceneKey = Hue.groupKey(kind, group.id)
+      cursor.hover(sceneKey)
+    }
+  }
+  function closeScenes() {
+    sceneKey = ""
+    forceActiveFocus()
+  }
+  function cycleScene(direction) {
+    if (!group || kind === "home") {
+      return
+    }
+    const scenes = Hue.scenesFor(bridge.scenes, group.name)
+    const active = scenes.find(scene => bridge.sceneActive(kind, group, scene))
+    const next = Hue.nextScene(scenes, active?.id || "", direction)
+    if (next) {
+      bridge.activateScene(kind, group, next)
+    }
+  }
+  function toggleRow(kind, group) {
+    if (bridge.connected && group) {
+      cursor.hover(Hue.groupKey(kind, group.id))
+      bridge.togglePower(kind, group)
+    }
+  }
+
+  onFavoriteRequested: function(index) { widget.runFavorite(index) }
+  onRoomRequested: function(index) { toggleRow("room", widget.panelRooms[index]) }
+  onCloseRequested: widget.close()
+  onTabRequested: function(direction) { widget.switchPanel(direction) }
   onActionRequested: function(action) {
-    content.perform(action)
-  }
-  onFavoriteRequested: function(index) {
-    content.widget.runFavorite(index)
-  }
-  onCloseRequested: content.widget.close()
-  onTabRequested: function(direction) {
-    content.widget.switchPanel(direction)
-  }
-
-  // ---- Actions ----
-
-  function perform(action) {
     switch (action) {
-    case "down":
-      move(() => cursor.step(1))
-      break
-    case "up":
-      move(() => cursor.step(-1))
-      break
-    case "first":
-      move(() => cursor.moveTo(cursor.stops[0] || ""))
-      break
-    case "last":
-      move(() => cursor.moveTo(cursor.stops[cursor.stops.length - 1] || ""))
-      break
+    case "down": cursor.step(1); break
+    case "up": cursor.step(-1); break
+    case "first": cursor.hover(cursor.stops[0] || ""); break
+    case "last": cursor.hover(cursor.stops[cursor.stops.length - 1] || ""); break
     case "left":
-      sideways(-1)
-      break
     case "right":
-      sideways(1)
-      break
-    case "activate":
-      move(() => activate(cursor.current))
-      break
-    case "expand":
-      toggleRowAtCursor()
-      break
-    case "close":
-      widget.close()
-      break
-    case "allOff":
-      widget.allOff()
-      break
-    case "allOn":
-      widget.allOn()
-      break
-    case "refresh":
-      bridge.refresh(true)
-      break
-    case "editFavorites":
-      widget.editFavorites()
-      break
-    }
-  }
-
-  // The panel opens without a highlighted row: the first key press only
-  // shows the cursor, the next ones move it.
-  function move(change) {
-    if (!cursor.active) {
-      cursor.active = true
-      return
-    }
-    change()
-  }
-
-  // On a slider or row, sideways dims and brightens; on a row of buttons it
-  // walks along them.
-  function sideways(direction) {
-    const stop = Hue.parseStop(cursor.current)
-    if (cursor.active && Hue.adjustsBrightness(stop)) {
-      const at = groupAt(stop)
-      bridge.nudge(at.kind, at.group, direction * widget.step)
-      return
-    }
-    move(() => cursor.side(direction))
-  }
-
-  function groupAt(stop) {
-    if (stop.type === "target") {
-      return { kind: widget.target.kind, group: widget.targetGroup }
-    }
-    return { kind: stop.kind, group: stop.kind ? bridge.groupFor(stop.kind, stop.id) : null }
-  }
-
-  function activate(id) {
-    const stop = Hue.parseStop(id)
-    const at = groupAt(stop)
-    switch (stop.type) {
-    case "target":
-    case "group":
-    case "slider":
-      bridge.togglePower(at.kind, at.group)
-      break
-    case "scene":
-      if (at.group) {
-        bridge.activateScene(at.kind, at.group, Hue.scenesFor(bridge.scenes, at.group.name)[stop.index])
+      if (group) {
+        bridge.nudge(kind, group, (action === "right" ? 1 : -1) * widget.step)
+      } else {
+        cursor.step(action === "right" ? 1 : -1)
       }
       break
-    case "fav":
-      widget.runFavorite(stop.index)
+    case "activate":
+      if (kind === "status") {
+        widget.runSetupAction(Number(stop[1]))
+      } else {
+        toggleRow(kind, group)
+      }
       break
-    case "favedit":
-      widget.editFavorites()
-      break
-    case "status":
-      widget.runSetupAction(stop.index)
-      break
+    case "expand": openScenes(kind, group); break
+    case "previousScene": cycleScene(-1); break
+    case "nextScene": cycleScene(1); break
+    case "toggleHome": toggleRow("home", bridge.home); break
+    case "close": widget.close(); break
+    case "allOff": widget.allOff(); break
+    case "allOn": widget.allOn(); break
+    case "refresh": bridge.refresh(true); break
+    case "editFavorites": widget.editFavorites(); break
     }
   }
 
-  function toggleRowAtCursor() {
-    const stop = Hue.parseStop(cursor.current)
-    if (!stop.kind) {
-      return
-    }
-    const key = Hue.groupKey(stop.kind, stop.id)
-    widget.toggleExpanded(key)
-    cursor.active = true
-    cursor.moveTo("group:" + key)
-  }
-
-  /** Scrolls just far enough to show the item under the cursor. */
   function reveal(item) {
     const flick = scrollArea.contentItem
-    if (!item || !flick || flick.contentY === undefined) {
+    if (!item || !flick || !flick.contentItem) {
       return
     }
-    const margin = Style.space(6)
-    const top = item.mapToItem(flick.contentItem || flick, 0, 0).y
-    const bottom = top + item.height
-    if (top < flick.contentY + margin) {
-      flick.contentY = Math.max(0, top - margin)
-    } else if (bottom > flick.contentY + flick.height - margin) {
-      flick.contentY = bottom + margin - flick.height
+    const top = item.mapToItem(flick.contentItem, 0, 0).y
+    if (top < flick.contentY) {
+      flick.contentY = top
+    } else if (top + item.height > flick.contentY + flick.height) {
+      flick.contentY = top + item.height - flick.height
     }
   }
 
-  readonly property string hint: Hue.keyHints(widget.keymap)
-    .map((hint) => hint.keys + " " + widget.t(hint.label))
-    .join("   ·   ")
-
-  // ---- Layout ----
-
-  ScrollView {
+  Controls.ScrollView {
     id: scrollArea
     anchors.fill: parent
+    enabled: !picker.active
     clip: true
-    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-    ScrollBar.vertical.policy: column.implicitHeight > height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-
+    Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
     Column {
       id: column
       width: scrollArea.availableWidth
-      spacing: Style.space(14)
-
-      HeroHeader {
-        widget: content.widget
-      }
-
+      spacing: Style.spacing.md
+      HeroHeader { widget: content.widget }
       HueText {
         widget: content.widget
         visible: text !== ""
         text: content.bridge.lastError
-        color: content.widget.urgent
-        font.pixelSize: Style.font.caption
+        color: widget.urgent
         wrapMode: Text.Wrap
         width: parent.width
       }
-
       SetupCard {
         widget: content.widget
         visible: !content.bridge.connected && content.bridge.status !== "loading"
       }
-
-      TargetControl {
-        widget: content.widget
+      Repeater {
+        model: content.bridge.connected ? content.widget.panelRooms.length : 0
+        GroupRow {
+          required property int index
+          widget: content.widget
+          kind: "room"
+          group: widget.panelRooms[index]
+          shortcut: Hue.roomKeyLabel(widget.keymap, index)
+          onScenesRequested: content.openScenes(kind, group)
+        }
+      }
+      PanelSectionHeader {
+        visible: content.bridge.connected && content.widget.panelZones.length > 0
+        text: content.widget.t("section.zones")
+        foreground: content.widget.fg
+        fontFamily: content.widget.fontFamily
+      }
+      Repeater {
+        model: content.bridge.connected ? content.widget.panelZones.length : 0
+        GroupRow {
+          required property int index
+          widget: content.widget
+          kind: "zone"
+          group: widget.panelZones[index]
+          onScenesRequested: content.openScenes(kind, group)
+        }
+      }
+      PanelSeparator {
         visible: content.bridge.connected
+        foreground: content.widget.fg
       }
-
-      FavoritesSection {
-        widget: content.widget
+      GroupRow {
         visible: content.bridge.connected
-      }
-
-      GroupSection {
         widget: content.widget
-        kind: "room"
-        title: content.widget.t("section.rooms")
-        groups: content.bridge.rooms
+        kind: "home"
+        group: content.bridge.home
+        shortcut: Hue.keyLabel(widget.keymap, "toggleHome")
       }
-
-      GroupSection {
-        widget: content.widget
-        kind: "zone"
-        title: content.widget.t("section.zones")
-        groups: content.widget.showZones ? content.bridge.zones : []
-      }
-
-      HueText {
-        widget: content.widget
-        visible: content.bridge.connected && content.widget.showHints && text !== ""
-        text: content.hint
-        dim: true
-        opacity: 0.8
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.Wrap
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-      }
-
       Item {
+        id: hints
+        visible: content.bridge.connected && content.widget.showHints
         width: parent.width
-        height: Style.space(2)
+        implicitHeight: Math.max(cycleHint.implicitHeight, choose.implicitHeight)
+        readonly property string cycleKeys: ["previousScene", "nextScene"]
+          .map(action => Hue.keyLabel(content.keymap, action).replace("Shift+", "⇧").replace("Left", "←").replace("Right", "→"))
+          .filter(key => key !== "").join("/")
+        HueText {
+          id: cycleHint
+          widget: content.widget
+          anchors.left: parent.left
+          anchors.right: choose.left
+          anchors.verticalCenter: parent.verticalCenter
+          text: choose.visible && hints.cycleKeys ? hints.cycleKeys + " " + widget.t("hint.cycle") : widget.t("hint.gestures")
+          font.pixelSize: Style.font.bodySmall
+          wrapMode: Text.Wrap
+          dim: true
+        }
+        Button {
+          id: choose
+          visible: content.kind === "room" || content.kind === "zone"
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          text: content.widget.t("section.scenes")
+          iconText: Hue.keyLabel(content.keymap, "expand")
+          foreground: content.widget.fg
+          fontFamily: content.widget.fontFamily
+          fontSize: Style.font.bodySmall
+          bordered: true
+          onClicked: content.openScenes(content.kind, content.group)
+        }
       }
     }
   }
 
-  // Only scroll by dragging when there is something to scroll to.
-  Binding {
-    target: scrollArea.contentItem
-    property: "interactive"
-    value: column.implicitHeight > scrollArea.height
+  Loader {
+    id: picker
+    anchors.fill: parent
+    active: !!content.sceneGroup
+    focus: active
+    sourceComponent: ScenePicker {
+      widget: content.widget
+      roomName: content.sceneGroup?.name || ""
+      entries: Hue.scenesFor(content.bridge.scenes, roomName)
+      activeId: entries.find(scene => content.bridge.sceneActive(content.sceneStop[0], content.sceneGroup, scene))?.id || ""
+      onDismissed: content.closeScenes()
+      onChosen: function(scene) {
+        content.bridge.activateScene(content.sceneStop[0], content.sceneGroup, scene)
+        content.closeScenes()
+      }
+    }
   }
 }

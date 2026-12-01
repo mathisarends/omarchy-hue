@@ -1,54 +1,31 @@
 import QtQuick
 import qs.Commons
-import qs.Ui
 import "../lib/hue.js" as Hue
 
-// Top of the panel: a bulb, "Hue", how many lights are on and a switch for
-// the whole home.
-PanelHero {
-  id: hero
-
+Item {
+  id: header
   required property var widget
-  readonly property var bridge: widget.bridge
-  readonly property bool homeOn: bridge.connected && bridge.live("home", bridge.home).on
+  readonly property var rooms: widget.bridge.rooms
+  readonly property int lit: rooms.filter(room => widget.bridge.live("room", room).on).length
 
-  function describe() {
-    const home = bridge.home
-    if (bridge.status === "loading") {
-      return widget.t("meta.loading")
-    }
-    if (!bridge.connected) {
-      return widget.statusTitle
-    }
-    if (!homeOn) {
-      return widget.t("meta.allOff")
-    }
-    return widget.tn("meta.lightsOn", home.lightsTotal)
-      .arg(widget.number(home.lightsOn))
-      .arg(widget.number(home.lightsTotal))
+  width: parent.width
+  implicitHeight: Math.max(title.implicitHeight, summary.implicitHeight)
+  HueText {
+    id: title
+    widget: header.widget
+    text: Hue.Glyph.bulb + "  " + widget.t("title")
+    font.pixelSize: Style.font.heading
+    anchors.verticalCenter: parent.verticalCenter
   }
-
-  title: widget.t("title")
-  meta: describe()
-  foreground: widget.fg
-  fontFamily: widget.fontFamily
-  iconOpacity: bridge.connected ? 1 : 0.5
-
-  iconComponent: Component {
-    HueText {
-      widget: hero.widget
-      text: hero.homeOn ? Hue.Glyph.bulb : Hue.Glyph.bulbOff
-      font.pixelSize: Style.font.display
-    }
-  }
-
-  trailingControl: Component {
-    ToggleSwitch {
-      visible: hero.bridge.connected
-      checked: hero.homeOn
-      foreground: hero.widget.fg
-      cursorRing: false
-      onToggled: hero.bridge.setPower("home", hero.bridge.home, !hero.homeOn)
-    }
+  HueText {
+    id: summary
+    widget: header.widget
+    text: widget.bridge.connected ? widget.tn("meta.roomsOn", header.rooms.length)
+      .arg(widget.number(header.lit)).arg(widget.number(header.rooms.length))
+      : (widget.bridge.status === "loading" ? widget.t("meta.loading") : "")
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    font.pixelSize: Style.font.bodySmall
+    dim: true
   }
 }

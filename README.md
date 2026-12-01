@@ -9,7 +9,8 @@ It is a native omarchy-shell plugin (QML) and talks to the bridge through
 anywhere else, like the Hue app, a switch or a sensor, show up live.
 
 - **Bar icon**: click to open the panel, scroll for brightness, right click to switch on or off, middle click for all off
-- **Panel**: every room and zone with on/off and a summary; open one for its brightness and scenes
+- **Room dimmers**: click a row to switch the lights or drag horizontally to dim. The last row controls the whole home. Set `target` to `room:Office` to put Office first.
+- **Scenes**: click the scene name or right-click a room to open its searchable list. A check mark identifies the active scene. Use Shift + Left/Right for an immediate scene change.
 - **Favorites**: your own one-key shortcuts from a plain text file
 - **Keyboard**: everything has a key, and every key can be changed
 - **Global shortcuts**: control the lights from Hyprland without opening the panel
@@ -92,11 +93,14 @@ Open the panel by clicking the bulb, or with a global shortcut (see below).
 | Key | Action |
 | --- | --- |
 | `j` `k` / arrows | move up and down |
-| `h` `l` / arrows | brightness on a slider, otherwise move sideways |
+| `h` `l` / Left Right | dim or brighten the selected room, zone or home |
 | `g` `G` / Home End | first / last |
-| Enter / Space | switch on or off, activate a scene or favorite |
-| `o` `s` | show a room's brightness and scenes |
-| `1` … `9` | run favorite 1 to 9 |
+| Enter / Space | switch the selected row on or off |
+| `s` or `o` | search scenes for the selected room or zone. Type to filter, use ↑/↓ to choose, Enter to apply or Esc to return |
+| Shift + Left / Right | immediately activate the previous / next scene |
+| `1` … `9` | toggle the corresponding room |
+| `0` | toggle the whole home |
+| Alt + `1` … `9` | run the corresponding favorite |
 | `a` / `A` | all lights off / on |
 | `r` | refresh |
 | `e` | edit favorites |
@@ -130,13 +134,16 @@ keys separated by spaces.
 | `first` | `g Home` |
 | `last` | `G End` |
 | `activate` | `Return Enter Space` |
-| `expand` | `o s` |
+| `expand` | `s o` (open scene search) |
+| `previousScene` / `nextScene` | `shift+Left` / `shift+Right` |
+| `rooms` | `1 2 3 4 5 6 7 8 9` |
+| `toggleHome` | `0` |
 | `close` | `q` |
 | `allOff` | `a` |
 | `allOn` | `A` |
 | `refresh` | `r` |
 | `editFavorites` | `e` |
-| `favorites` | `1 2 3 4 5 6 7 8 9` (one key per favorite, in order) |
+| `favorites` | `alt+1 alt+2 alt+3 alt+4 alt+5 alt+6 alt+7 alt+8 alt+9` |
 
 Key names:
 - Any single character.
@@ -192,7 +199,7 @@ Warm desk  = light update "Desk Lamp" --color warm_white -b 60
 ```
 
 Anything huego can do works here, see `huego --help`. The first nine favorites
-get the keys `1` to `9`.
+use Alt + `1` through Alt + `9`. Previously configured favorite keys take precedence over room slots.
 
 ## Settings
 
@@ -205,7 +212,7 @@ bar's widget settings.
 | `step` | `5` | brightness step for scroll, arrow keys and IPC (1 to 25) |
 | `transition` | `0` | fade time in seconds; 0 uses the bridge default |
 | `showPercent` | `false` | show the brightness next to the icon |
-| `showZones` | `true` | list zones below the rooms |
+| `showZones` | `false` | include zone dimmers between the rooms and the whole home |
 | `showHints` | `true` | show the key hint line |
 | `favoritesFile` | `""` | another favorites file |
 | `huego` | `huego` | name or path of the huego binary |
