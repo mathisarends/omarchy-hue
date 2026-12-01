@@ -55,10 +55,10 @@ export function findGroup(groups: Group[], name: string): Group | null {
   return groups.find((group) => group.id === key || group.name.toLowerCase() === key) ?? null
 }
 
-/** `huego <kind> <verb> [id] [extra...] --json`; the home takes no id. */
-export function controlArgs(kind: GroupKind, id: string, verb: string, extra: string[] = []): string[] {
+/** `huego <kind> update [id] <flags...> --json`; the home takes no id. */
+export function controlArgs(kind: GroupKind, id: string, flags: string[]): string[] {
   const target = kind === "home" ? [] : [id]
-  return [kind, verb, ...target, ...extra, "--json"]
+  return [kind, "update", ...target, ...flags, "--json"]
 }
 
 export function fadeArgs(seconds: number): string[] {

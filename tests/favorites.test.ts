@@ -6,7 +6,7 @@ import { FAVORITES_TEMPLATE, favoriteArgs, findFavorite, parseFavorites, tokeniz
 describe("tokenize", () => {
   it("splits words and honours quotes", () => {
     assert.deepEqual(tokenize('scene activate "Living room/Relax" -t 2'), [["scene", "activate", "Living room/Relax", "-t", "2"]])
-    assert.deepEqual(tokenize("light color 'Desk Lamp' '#ff8800'"), [["light", "color", "Desk Lamp", "#ff8800"]])
+    assert.deepEqual(tokenize("light update 'Desk Lamp' --color '#ff8800'"), [["light", "update", "Desk Lamp", "--color", "#ff8800"]])
     assert.deepEqual(tokenize('room on "Kids\\" room"'), [["room", "on", 'Kids" room']])
     assert.deepEqual(tokenize('room on ""'), [["room", "on", ""]])
   })
@@ -55,6 +55,10 @@ describe("parseFavorites", () => {
   it("finds a favorite by label, ignoring case", () => {
     assert.equal(findFavorite(favorites, "good NIGHT")?.line, 3)
     assert.equal(findFavorite(favorites, "nope"), null)
+  })
+
+  it("allows switching the sensors of a device", () => {
+    assert.equal(parseFavorites("Motion off = device update Hallway --sensors-enabled false").length, 1)
   })
 
   it("parses the starter file", () => {

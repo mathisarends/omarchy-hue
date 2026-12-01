@@ -23,18 +23,18 @@ anywhere else, like the Hue app, a switch or a sensor, show up live.
 curl -fsSL https://raw.githubusercontent.com/mathisarends/omarchy-hue/main/install.sh | bash
 ```
 
-This installs **[huego v0.2.0](https://github.com/mathisarends/huego/releases/tag/v0.2.0)**
+This installs **[huego v0.3.0](https://github.com/mathisarends/huego/releases/tag/v0.3.0)**
 to `~/.local/bin` (checksum-verified) and adds the widget with
 `omarchy plugin add`.
 
 ### Step by step
 
-1. Install huego, pinned to [v0.2.0](https://github.com/mathisarends/huego/releases/tag/v0.2.0).
+1. Install huego, pinned to [v0.3.0](https://github.com/mathisarends/huego/releases/tag/v0.3.0).
    Use either the release binary:
 
    ```sh
    curl -fsSL -o /tmp/huego.tar.gz \
-     https://github.com/mathisarends/huego/releases/download/v0.2.0/huego_linux_amd64.tar.gz
+     https://github.com/mathisarends/huego/releases/download/v0.3.0/huego_linux_amd64.tar.gz
    tar -xzf /tmp/huego.tar.gz -C /tmp huego
    install -m 0755 /tmp/huego ~/.local/bin/huego
    ```
@@ -42,7 +42,7 @@ to `~/.local/bin` (checksum-verified) and adds the widget with
    (On ARM, use `huego_linux_arm64.tar.gz`.) Or build it with Go:
 
    ```sh
-   go install github.com/mathisarends/huego@v0.2.0
+   go install github.com/mathisarends/huego@v0.3.0
    ```
 
 2. Pair it with your bridge. Press the link button on the bridge, then run:
@@ -59,6 +59,31 @@ to `~/.local/bin` (checksum-verified) and adds the widget with
 
 If huego is missing or the bridge isn't paired yet, the panel tells you and
 offers an **Install huego** or **Pair bridge** button.
+
+### Updating
+
+Run the install command again. It updates huego and the widget together;
+`omarchy plugin update` alone leaves huego as it is.
+
+This version needs huego v0.3.0, which replaced `on`, `off`, `brightness`,
+`color` and the other control commands with a single `update` command. Favorites
+written for v0.2.0 have to be changed once:
+
+| v0.2.0 | v0.3.0 |
+| --- | --- |
+| `home off -t 10` | `home update --off -t 10` |
+| `room on Office -b 80` | `room update Office --on -b 80` |
+| `room toggle Office` | `room update Office --toggle` |
+| `room brightness Office 40` | `room update Office -b 40` |
+| `room brighten Office 20`, `room dim Office 20` | `room update Office --brightness-delta 20`, `… --brightness-delta -20` |
+| `room temperature Office 5000` | `room update Office --temperature 5000` |
+| `light color Lamp red` | `light update Lamp --color red` |
+| `light effect Lamp candle` | `light update Lamp --effect candle` |
+| `smart-scene activate X`, `smart-scene deactivate X` | `smart-scene update X --active true`, `… --active false` |
+| `automation enable X`, `automation disable X` | `automation update X --enabled true`, `… --enabled false` |
+| `sensor enable <device>`, `sensor disable <device>` | `device update <device> --sensors-enabled true`, `… --sensors-enabled false` |
+
+`scene activate` is unchanged.
 
 ## Keys
 
@@ -160,10 +185,10 @@ file updates the panel immediately.
 
 ```ini
 # Label = huego arguments; separate several commands with ;
-Good night = home off -t 10
+Good night = home update --off -t 10
 Movie      = scene activate "Living room/Dimmed" -t 2
-Focus      = room on Office -b 100 ; room temperature Office 5000
-Warm desk  = light color "Desk Lamp" warm_white -b 60
+Focus      = room update Office -b 100 ; room update Office --temperature 5000
+Warm desk  = light update "Desk Lamp" --color warm_white -b 60
 ```
 
 Anything huego can do works here, see `huego --help`. The first nine favorites
