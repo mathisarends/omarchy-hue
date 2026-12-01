@@ -11,6 +11,7 @@ Item {
 
   signal actionRequested(string action)
   signal favoriteRequested(int index)
+  signal roomRequested(int index)
   signal closeRequested()
   signal tabRequested(int direction)
 
@@ -45,10 +46,19 @@ Item {
 
     const result = Hue.lookupKey(keys.keymap, Hue.keyOfEvent(event.key, event.text, event.modifiers))
     if (result.type === "action") {
-      keys.actionRequested(keys.mirrored(result.action))
+      if (!event.isAutoRepeat || ["down", "up", "left", "right"].includes(result.action)) {
+        keys.actionRequested(keys.mirrored(result.action))
+      }
       event.accepted = true
     } else if (result.type === "favorite") {
-      keys.favoriteRequested(result.index)
+      if (!event.isAutoRepeat) {
+        keys.favoriteRequested(result.index)
+      }
+      event.accepted = true
+    } else if (result.type === "room") {
+      if (!event.isAutoRepeat) {
+        keys.roomRequested(result.index)
+      }
       event.accepted = true
     }
   }

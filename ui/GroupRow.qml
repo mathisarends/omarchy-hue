@@ -1,200 +1,159 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "../lib/hue.js" as Hue
 
-// One room or zone. Click the row for brightness and scenes, the switch to
-// turn it on or off.
-Column {
+CursorSurface {
   id: row
-
   required property var widget
   required property string kind
   required property var group
+  property string shortcut: ""
+  signal scenesRequested()
 
   readonly property var bridge: widget.bridge
-  readonly property string key: Hue.groupKey(kind, group.id)
+  readonly property string key: Hue.groupKey(kind, group?.id || "")
+  readonly property bool wholeHome: kind === "home"
   readonly property var live: bridge.live(kind, group)
-  readonly property bool expanded: widget.expandedKey === key
-  readonly property var scenes: expanded ? Hue.scenesFor(bridge.scenes, group.name) : []
-
-  spacing: Style.space(4)
-
-  // "60% · 3 of 4 lights", or "Off · 0 of 4 lights".
-  function summary() {
-    const lights = widget.tn("group.lights", group.lightsTotal)
-      .arg(widget.number(group.lightsOn))
-      .arg(widget.number(group.lightsTotal))
-    if (!live.on) {
-      return widget.t("group.off") + " · " + lights
+  readonly property var scenes: !wholeHome && group ? Hue.scenesFor(bridge.scenes, group.name) : []
+  readonly property var activeScene: scenes.find(scene => bridge.sceneActive(kind, group, scene))
+  readonly property real fraction: live.on ? (live.brightness < 0 ? 1 : live.brightness / 100) : 0
+  readonly property int inset: Style.space(10)
+  width: parent.width
+  implicitHeight: Math.max(Style.space(52), labels.implicitHeight + Style.space(30))
+  foreground: widget.fg
+  hasCursor: widget.cursor.at(key)
+  onHasCursorChanged: {
+    if (hasCursor) {
+      widget.reveal(row)
     }
-    if (live.brightness < 0) {
-      return lights
-    }
-    return widget.number(live.brightness) + "% · " + lights
   }
 
-  CursorSurface {
-    id: header
-
-    readonly property string stopId: "group:" + row.key
-
-    width: parent.width
-    implicitHeight: Math.max(labels.implicitHeight, powerSwitch.implicitHeight) + Style.spacing.sm * 2
-    hasCursor: row.widget.cursor.at(stopId)
-    current: row.expanded
-    foreground: row.widget.fg
-
-    onHasCursorChanged: {
-      if (hasCursor) {
-        row.widget.reveal(header)
-      }
-    }
-
-    MouseArea {
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onContainsMouseChanged: {
-        if (containsMouse) {
-          row.widget.cursor.hover(header.stopId)
-        }
-      }
-      onClicked: row.widget.toggleExpanded(row.key)
-    }
-
+  Rectangle {
+    visible: row.hasCursor
+    width: Style.space(2)
+    height: parent.height
+    color: Commons.Color.accent
+  }
+  Item {
+    id: labels
+    x: row.inset
+    y: Style.space(7)
+    width: parent.width - 2 * x
+    implicitHeight: Math.max(name.implicitHeight, level.implicitHeight)
     HueText {
-      id: icon
+      id: digit
       widget: row.widget
-      text: row.live.on ? Hue.Glyph.bulb : Hue.Glyph.bulbOff
-      opacity: row.live.on ? 1 : 0.45
-      font.pixelSize: Style.font.title
-      width: Style.space(24)
-      horizontalAlignment: Text.AlignHCenter
-      anchors.left: parent.left
-      anchors.leftMargin: Style.space(6)
+      width: Math.min(implicitWidth, labels.width / 6)
+      text: row.shortcut
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
       anchors.verticalCenter: parent.verticalCenter
+      color: row.hasCursor ? Commons.Color.accent : widget.muted
     }
-
-    Column {
-      id: labels
-      spacing: Style.space(1)
-      anchors.left: icon.right
+    HueText {
+      id: name
+      widget: row.widget
+      anchors.left: digit.right
       anchors.leftMargin: Style.space(10)
-      anchors.right: chevron.left
-      anchors.rightMargin: Style.space(6)
-      anchors.verticalCenter: parent.verticalCenter
-
-      HueText {
-        widget: row.widget
-        text: row.group.name
-        elide: Text.ElideRight
-        width: parent.width
-      }
-
-      HueText {
-        widget: row.widget
-        text: row.summary()
-        dim: true
-        font.pixelSize: Style.font.caption
-        elide: Text.ElideRight
-        width: parent.width
-      }
+      anchors.right: sceneLabel.left
+      anchors.rightMargin: Style.spacing.sm
+      text: row.wholeHome ? widget.t("group.home") : (row.group?.name || "")
+      elide: Text.ElideRight
+      font.pixelSize: Style.font.title
+      dim: !row.live.on
     }
-
     HueText {
-      id: chevron
+      id: sceneLabel
       widget: row.widget
-      text: row.expanded ? Hue.Glyph.chevronDown : Hue.Glyph.chevronRight
-      dim: true
-      anchors.right: powerSwitch.left
+      text: row.wholeHome ? "" : ((row.activeScene?.name || widget.t("section.scenes")) + " " + Hue.Glyph.chevronRight)
+      width: Math.min(implicitWidth, labels.width * 0.30)
+      elide: Text.ElideRight
+      font.pixelSize: Style.font.bodySmall
+      anchors.right: level.left
       anchors.rightMargin: Style.space(8)
       anchors.verticalCenter: parent.verticalCenter
+      dim: true
     }
-
-    ToggleSwitch {
-      id: powerSwitch
-      checked: row.live.on
-      foreground: row.widget.fg
-      cursorRing: false
+    HueText {
+      id: level
+      widget: row.widget
       anchors.right: parent.right
-      anchors.rightMargin: Style.space(6)
       anchors.verticalCenter: parent.verticalCenter
-      onToggled: row.bridge.togglePower(row.kind, row.group)
-      onHovered: function(isHovered) {
-        if (isHovered) {
-          row.widget.cursor.hover(header.stopId)
-        }
-      }
+      text: !row.live.on ? widget.t("group.off") : (row.live.brightness < 0
+        ? widget.t("group.on") : widget.number(row.live.brightness) + "%")
     }
   }
-
-  // Open: brightness and the group's scenes.
-  Column {
-    id: details
-
-    readonly property real innerWidth: width - leftPadding
-
-    visible: row.expanded
-    width: parent.width
-    leftPadding: Style.space(12)
-    bottomPadding: Style.space(6)
-    spacing: Style.space(8)
-
-    BrightnessSlider {
-      widget: row.widget
-      stopId: "slider:" + row.key
-      kind: row.kind
-      group: row.group
-      width: details.innerWidth
+  Rectangle {
+    id: rail
+    anchors.left: labels.left
+    anchors.leftMargin: Style.space(20)
+    anchors.right: labels.right
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: row.inset
+    height: Style.space(4)
+    color: Style.selectedFillFor(row.widget.fg, Commons.Color.accent)
+    Rectangle {
+      width: parent.width * row.fraction
+      height: parent.height
+      color: row.hasCursor ? Commons.Color.accent : row.widget.fg
     }
-
-    Flow {
-      visible: row.scenes.length > 0
-      width: details.innerWidth
-      spacing: Style.spacing.xs
-
-      Repeater {
-        model: row.scenes
-
-        Button {
-          id: sceneButton
-
-          required property var modelData
-          required property int index
-          readonly property string stopId: "scene:" + row.key + ":" + index
-
-          text: modelData.name
-          iconText: Hue.Glyph.palette
-          iconSize: Style.font.caption
-          fontSize: Style.font.caption
-          horizontalPadding: Style.spacing.sm
-          bordered: true
-          foreground: row.widget.fg
-          fontFamily: row.widget.fontFamily
-          active: row.bridge.sceneActive(row.kind, row.group, modelData)
-          hasCursor: row.widget.cursor.at(stopId)
-          onHasCursorChanged: {
-            if (hasCursor) {
-              row.widget.reveal(sceneButton)
-            }
-          }
-          onClicked: row.bridge.activateScene(row.kind, row.group, modelData)
-          onHovered: function(isHovered) {
-            if (isHovered) {
-              row.widget.cursor.hover(sceneButton.stopId)
-            }
-          }
-        }
+  }
+  MouseArea {
+    anchors.fill: parent
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    cursorShape: Qt.PointingHandCursor
+    property real startX
+    property string pressedKey
+    property bool dragging: false
+    property int lastPercent: -1
+    preventStealing: dragging
+    function apply(x) {
+      const percent = Math.max(1, Math.min(100, Math.round(100 * (x - rail.x) / rail.width)))
+      if (percent !== lastPercent) {
+        row.bridge.setBrightness(row.kind, row.group, percent)
+        lastPercent = percent
       }
     }
-
-    HueText {
-      widget: row.widget
-      visible: row.scenes.length === 0
-      text: row.widget.t("scenes.none")
-      dim: true
-      font.pixelSize: Style.font.caption
+    onPressed: function(mouse) {
+      row.widget.cursor.hover(row.key)
+      pressedKey = row.key
+      startX = mouse.x
+      dragging = false
+      lastPercent = -1
     }
+    onPositionChanged: function(mouse) {
+      if ((pressedButtons & Qt.LeftButton) && pressedKey === row.key
+          && (dragging || Math.abs(mouse.x - startX) >= Qt.styleHints.startDragDistance)) {
+        dragging = true
+        apply(mouse.x)
+      }
+    }
+    onReleased: function(mouse) {
+      if (pressedKey === row.key && contains(Qt.point(mouse.x, mouse.y))) {
+        if (mouse.button === Qt.RightButton) {
+          if (!row.wholeHome) {
+            row.scenesRequested()
+          }
+        } else if (dragging) {
+          apply(mouse.x)
+        } else {
+          row.bridge.togglePower(row.kind, row.group)
+        }
+      }
+      dragging = false
+    }
+    onCanceled: dragging = false
+  }
+  MouseArea {
+    visible: !row.wholeHome
+    x: labels.x + sceneLabel.x - Style.spacing.xs
+    y: 0
+    width: sceneLabel.width + Style.spacing.xs * 2
+    height: labels.y + labels.implicitHeight + Style.spacing.sm
+    cursorShape: Qt.PointingHandCursor
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: row.scenesRequested()
   }
 }

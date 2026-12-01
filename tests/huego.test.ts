@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import { MAX_NAME } from "../src/input.ts"
-import { eventKind, parseError, parseGroups, parseHome, parseScenes, scenesFor, statusForExit } from "../src/huego.ts"
+import { eventKind, nextScene, parseError, parseGroups, parseHome, parseScenes, scenesFor, statusForExit } from "../src/huego.ts"
 
 describe("parseGroups", () => {
   it("counts lights and sorts by name", () => {
@@ -59,6 +59,15 @@ describe("scenes", () => {
   it("knows their room, ignoring case, and whether they are active", () => {
     const office = scenesFor(scenes, "office").map((scene) => [scene.name, scene.active])
     assert.deepEqual(office, [["Bright", false], ["Relax", true]])
+  })
+
+  it("cycles only within the selected room, including when its active scene disappeared", () => {
+    const office = scenesFor(scenes, "Office")
+    assert.equal(nextScene(office, "", 1)?.id, "s2")
+    assert.equal(nextScene(office, "removed", -1)?.id, "s1")
+    assert.equal(nextScene(office, "s1", 1)?.id, "s2")
+    assert.equal(nextScene(office, "s2", -1)?.id, "s1")
+    assert.equal(nextScene([], "", 1), undefined)
   })
 
   it("survives garbage", () => {

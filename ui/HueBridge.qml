@@ -56,7 +56,8 @@ Item {
 
   function sceneActive(kind, group, scene) {
     const state = live(kind, group)
-    return state.scene ? state.scene === scene.id : scene.active && state.on
+    const pending = overrides[keyOf(kind, group)]
+    return state.on && (pending?.scene !== undefined ? pending.scene === scene.id : scene.active)
   }
 
   // ---- Writes ----
@@ -69,13 +70,7 @@ Item {
     if (!canControl(kind, group)) {
       return
     }
-    let keys = [keyOf(kind, group)]
-    if (kind === "home") {
-      keys = keys.concat(
-        rooms.map((room) => Hue.groupKey("room", room.id)),
-        zones.map((zone) => Hue.groupKey("zone", zone.id)))
-    }
-    showChange(keys, { on: on })
+    showChange(affectedKeys(kind, group), { on: on, scene: "" })
     send(keyOf(kind, group), Hue.controlArgs(kind, group.id, [on ? "--on" : "--off", ...Hue.fadeArgs(fade)]), Hue.GROUP_GAP_MS)
   }
 
@@ -88,7 +83,7 @@ Item {
       return
     }
     const percent = Math.max(1, Hue.clampPercent(value))
-    showChange([keyOf(kind, group)], { on: true, brightness: percent })
+    showChange(affectedKeys(kind, group), { on: true, brightness: percent, scene: "" })
     send(keyOf(kind, group), Hue.controlArgs(kind, group.id, ["--brightness", String(percent)]), Hue.GROUP_GAP_MS)
   }
 
@@ -97,6 +92,13 @@ Item {
     if (next !== null) {
       setBrightness(kind, group, next)
     }
+  }
+
+  function affectedKeys(kind, group) {
+    const keys = [keyOf(kind, group)]
+    return kind === "home" ? keys.concat(
+      rooms.map(room => Hue.groupKey("room", room.id)),
+      zones.map(zone => Hue.groupKey("zone", zone.id))) : keys
   }
 
   function activateScene(kind, group, scene) {

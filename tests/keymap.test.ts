@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import {
-  DEFAULT_KEYS, favoriteKeyLabel, keyHints, keyLabel, keyOfEvent, lookupKey, normalizeKey, parseBinding, parseKeymap,
+  DEFAULT_KEYS, roomKeyLabel, keyLabel, keyOfEvent, lookupKey, normalizeKey, parseBinding, parseKeymap,
 } from "../src/keymap.ts"
 
 const CTRL = 0x04000000
@@ -93,7 +93,10 @@ describe("parseKeymap", () => {
     assert.deepEqual(lookupKey(keymap, "j"), { type: "action", action: "down" })
     assert.deepEqual(lookupKey(keymap, "Down"), { type: "action", action: "down" })
     assert.deepEqual(lookupKey(keymap, "A"), { type: "action", action: "allOn" })
-    assert.deepEqual(lookupKey(keymap, "3"), { type: "favorite", index: 2 })
+    assert.deepEqual(lookupKey(keymap, "3"), { type: "room", index: 2 })
+    assert.deepEqual(lookupKey(keymap, "alt+3"), { type: "favorite", index: 2 })
+    assert.deepEqual(lookupKey(keymap, "shift+Left"), { type: "action", action: "previousScene" })
+    assert.deepEqual(lookupKey(keymap, "0"), { type: "action", action: "toggleHome" })
     assert.deepEqual(lookupKey(keymap, "z"), { type: "none" })
   })
 
@@ -138,18 +141,10 @@ describe("labels", () => {
     assert.equal(keyLabel(parseKeymap({ allOn: "ctrl++" }), "allOn"), "Ctrl++")
   })
 
-  it("lists hints for bound actions only", () => {
-    assert.deepEqual(keyHints(parseKeymap({ expand: "", allOff: "", left: "Left", right: "Right" })), [
-      { keys: "j/k", label: "hint.move" },
-      { keys: "Left/Right", label: "hint.brightness" },
-      { keys: "Enter", label: "hint.toggle" },
-    ])
-  })
-
-  it("shows single-character favorite keys only", () => {
-    const keymap = parseKeymap({ favorites: "1 F2" })
-    assert.equal(favoriteKeyLabel(keymap, 0), "1")
-    assert.equal(favoriteKeyLabel(keymap, 1), "")
-    assert.equal(favoriteKeyLabel(keymap, 5), "")
+  it("shows effective room keys, including custom bindings and collisions", () => {
+    const keymap = parseKeymap({ rooms: "1 F2", favorites: "1" })
+    assert.equal(roomKeyLabel(keymap, 0), "")
+    assert.equal(roomKeyLabel(keymap, 1), "F2")
+    assert.equal(roomKeyLabel(keymap, 5), "")
   })
 })
