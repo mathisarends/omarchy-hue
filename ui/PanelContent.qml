@@ -25,8 +25,10 @@ HueKeys {
   }
 
   keymap: widget.keymap
-  Keys.enabled: !picker.active
-  implicitHeight: Math.max(column.implicitHeight, picker.item?.implicitHeight || 0)
+  property bool showingHelp: false
+  Keys.enabled: !picker.active && !showingHelp
+  implicitHeight: showingHelp ? helpView.item?.implicitHeight || column.implicitHeight
+    : Math.max(column.implicitHeight, picker.item?.implicitHeight || 0)
   anchors.fill: parent
 
   function openScenes(kind, group) {
@@ -58,7 +60,12 @@ HueKeys {
   }
 
   onFavoriteRequested: function(index) { widget.runFavorite(index) }
-  onRoomRequested: function(index) { toggleRow("room", widget.panelRooms[index]) }
+  onRoomRequested: function(index) {
+    const id = widget.roomSlotIds[index]
+    if (id) {
+      toggleRow("room", bridge.groupFor("room", id))
+    }
+  }
   onCloseRequested: widget.close()
   onTabRequested: function(direction) { widget.switchPanel(direction) }
   onActionRequested: function(action) {
@@ -91,6 +98,7 @@ HueKeys {
     case "allOn": widget.allOn(); break
     case "refresh": bridge.refresh(true); break
     case "editFavorites": widget.editFavorites(); break
+    case "help": showingHelp = true; break
     }
   }
 
@@ -110,6 +118,7 @@ HueKeys {
   Controls.ScrollView {
     id: scrollArea
     anchors.fill: parent
+    visible: !content.showingHelp
     enabled: !picker.active
     clip: true
     Controls.ScrollBar.horizontal.policy: Controls.ScrollBar.AlwaysOff
@@ -137,7 +146,7 @@ HueKeys {
           widget: content.widget
           kind: "room"
           group: widget.panelRooms[index]
-          shortcut: Hue.roomKeyLabel(widget.keymap, index)
+          shortcut: Hue.roomKeyLabel(widget.keymap, widget.roomSlotIds, group?.id || "")
           onScenesRequested: content.openScenes(kind, group)
         }
       }
@@ -182,7 +191,9 @@ HueKeys {
           anchors.left: parent.left
           anchors.right: choose.left
           anchors.verticalCenter: parent.verticalCenter
-          text: choose.visible && hints.cycleKeys ? hints.cycleKeys + " " + widget.t("hint.cycle") : widget.t("hint.gestures")
+          readonly property string helpKey: Hue.keyLabel(content.keymap, "help")
+          text: (choose.visible && hints.cycleKeys ? hints.cycleKeys + " " + widget.t("hint.cycle") : widget.t("hint.gestures"))
+            + (helpKey ? "   " + helpKey + " " + widget.t("help.title") : "")
           font.pixelSize: Style.font.bodySmall
           wrapMode: Text.Wrap
           dim: true
@@ -200,6 +211,20 @@ HueKeys {
           bordered: true
           onClicked: content.openScenes(content.kind, content.group)
         }
+      }
+    }
+  }
+
+  Loader {
+    id: helpView
+    anchors.fill: parent
+    active: content.showingHelp
+    focus: active
+    sourceComponent: ShortcutHelp {
+      widget: content.widget
+      onDismissed: {
+        content.showingHelp = false
+        content.forceActiveFocus()
       }
     }
   }

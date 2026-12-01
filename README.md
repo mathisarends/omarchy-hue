@@ -104,6 +104,7 @@ Open the panel by clicking the bulb, or with a global shortcut (see below).
 | `a` / `A` | all lights off / on |
 | `r` | refresh |
 | `e` | edit favorites |
+| `?` | show your current shortcuts, rooms and favorites. Esc returns to the selected row |
 | `q` / Esc | close |
 | Tab | move to the next panel |
 
@@ -120,7 +121,7 @@ keys separated by spaces.
   "keys": {
     "allOff": "x ctrl+a",
     "refresh": "F5",
-    "favorites": "1 2 3 4"
+    "expand": "/ s"
   }
 }
 ```
@@ -143,6 +144,7 @@ keys separated by spaces.
 | `allOn` | `A` |
 | `refresh` | `r` |
 | `editFavorites` | `e` |
+| `help` | `?` |
 | `favorites` | `alt+1 alt+2 alt+3 alt+4 alt+5 alt+6 alt+7 alt+8 alt+9` |
 
 Key names:
@@ -153,21 +155,61 @@ Key names:
 Uppercase letters mean Shift, so `A` is the same as `shift+a`. Set an action to
 `""` to turn it off. Escape and Tab always keep their meaning.
 
-The hint line at the bottom of the panel always shows your current keys. Hide
-it with `"showHints": false`.
+Press `?` in the room list to see the keys that actually apply. The footer
+shows a short reminder. Hide it with `"showHints": false`.
+
+### Personalize it with your coding agent
+
+You can describe the setup in your own words. For example:
+
+> On this computer I want 1 to switch my office, 2 to switch the living room,
+> and / to find a scene. Make the office the first room when I open Hue.
+> Keep my existing favorites and other bar settings.
+
+The agent can read room names and IDs with `huego room list --json`, then merge
+the requested fields into the existing `mathisarends.hue` entry under
+`bar.layout` in `~/.config/omarchy/shell.json`. If the entry is a string,
+expand it to an object with the same `id` in its existing position. For rooms
+named Office and Living room, the resulting entry could look like this:
+
+```json
+{
+  "id": "mathisarends.hue",
+  "target": "room:Office",
+  "roomSlots": ["Office", "Living room"],
+  "keys": { "expand": "/ s" }
+}
+```
+
+`target` puts the office first in the panel. `roomSlots` pairs room names or
+bridge IDs with the keys in `keys.rooms`, in order (by default `1`, `2`, …).
+With a nonempty list, only listed rooms get direct keys. An empty string
+reserves a slot. A missing or ambiguous name leaves its key idle. Use the ID
+to keep a binding when a room is renamed. Omit `roomSlots` or set it to `[]`
+to follow the displayed room order again.
+
+Open the panel and press `?` to verify the result before switching any lights.
+If a chosen key is missing, check the action table above for an existing
+binding. For example, to use `j` to open scenes, set both `"down": "Down"`
+and `"expand": "j"`. Actions take priority over numbered slots. Explicit
+favorite slots take priority over room slots, and help uses an available key.
+
+For a shortcut that runs a specific scene or a sequence of Hue commands,
+have your agent add a [favorite](#favorites) and bind its slot in
+`keys.favorites`. For changes to the panel behavior itself, the action map
+lives in `src/keymap.ts` and its handlers in `ui/PanelContent.qml`. See
+[Development](#development) to build and check a customized plugin.
 
 ## Global shortcuts
 
 The widget answers IPC as `mathisarends.hue`, so Hyprland can control it
-directly. Add binds to `~/.config/hypr/bindings.lua`:
+directly. A single global shortcut is enough to reach the whole panel.
+Use Omarchy's keybinding list (`Super+K`) to check what is already assigned on
+your machine. If `Super+Alt+H` is available, add this line to
+`~/.config/hypr/bindings.lua`:
 
 ```lua
 o.bind("SUPER + ALT + H", "Hue panel", "omarchy-shell mathisarends.hue toggle")
-o.bind("SUPER + ALT + O", "Lights off", "omarchy-shell mathisarends.hue allOff")
-o.bind("SUPER + ALT + L", "Toggle lights", "omarchy-shell mathisarends.hue toggleTarget")
-o.bind("SUPER + ALT + UP", "Brighter", "omarchy-shell mathisarends.hue brighten 10")
-o.bind("SUPER + ALT + DOWN", "Dimmer", "omarchy-shell mathisarends.hue dim 10")
-o.bind("SUPER + ALT + M", "Movie lights", "omarchy-shell mathisarends.hue favorite Movie")
 ```
 
 | Method | What it does |
@@ -217,6 +259,7 @@ bar's widget settings.
 | `favoritesFile` | `""` | another favorites file |
 | `huego` | `huego` | name or path of the huego binary |
 | `keys` | `{}` | key overrides, see [Changing keys](#changing-keys) |
+| `roomSlots` | `[]` | room names or IDs assigned to successive room keys |
 
 ```jsonc
 {
