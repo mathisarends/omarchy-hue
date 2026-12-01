@@ -13,7 +13,7 @@
 export type Action =
   | "down" | "up" | "left" | "right" | "first" | "last"
   | "activate" | "expand" | "close" | "toggleHome" | "nextScene" | "previousScene"
-  | "allOff" | "allOn" | "refresh" | "editFavorites"
+  | "allOff" | "allOn" | "refresh" | "editFavorites" | "help"
 
 /** Room and favorite bindings assign one key per slot in display or file order. */
 export type Binding = Action | "rooms" | "favorites"
@@ -35,6 +35,7 @@ export const DEFAULT_KEYS: Readonly<Record<Binding, string>> = {
   allOn: "A",
   refresh: "r",
   editFavorites: "e",
+  help: "?",
   rooms: "1 2 3 4 5 6 7 8 9",
   favorites: "alt+1 alt+2 alt+3 alt+4 alt+5 alt+6 alt+7 alt+8 alt+9",
 }
@@ -184,7 +185,7 @@ export function parseKeymap(setting: unknown): Keymap {
 
   const keymap: Keymap = { actions: {}, favorites: {}, rooms: {} }
   for (const binding of Object.keys(DEFAULT_KEYS) as Binding[]) {
-    if (binding === "favorites" || binding === "rooms") {
+    if (binding === "favorites" || binding === "rooms" || binding === "help") {
       continue
     }
     for (const key of keysOf(binding)) {
@@ -200,6 +201,12 @@ export function parseKeymap(setting: unknown): Keymap {
         keymap[slot][key] = index
       }
     })
+  }
+  // Keep existing custom room and favorite shortcuts when adding the help key.
+  for (const key of keysOf("help")) {
+    if (lookupKey(keymap, key).type === "none") {
+      keymap.actions[key] = "help"
+    }
   }
   return keymap
 }
@@ -229,11 +236,16 @@ const DISPLAY_NAMES: Readonly<Record<string, string>> = { Return: "Enter" }
 /** The first key bound to an action, written for people: "Ctrl+o", "j", "". */
 export function keyLabel(keymap: Keymap, action: Action): string {
   const key = Object.keys(keymap.actions).find((candidate) => keymap.actions[candidate] === action) ?? ""
+  return displayKey(key)
+}
+
+export function displayKey(key: string): string {
   const { modifiers, key: name } = splitKey(key)
   const prefix = modifiers.map((modifier) => `${modifier[0].toUpperCase()}${modifier.slice(1)}+`)
   return prefix.join("") + (DISPLAY_NAMES[name] ?? name)
 }
 
-export function roomKeyLabel(keymap: Keymap, index: number): string {
-  return Object.keys(keymap.rooms).find((key) => keymap.rooms[key] === index) ?? ""
+export function roomKeyLabel(keymap: Keymap, slotIds: string[], roomId: string): string {
+  const key = Object.keys(keymap.rooms).find(key => slotIds[keymap.rooms[key]] === roomId)
+  return displayKey(key ?? "")
 }

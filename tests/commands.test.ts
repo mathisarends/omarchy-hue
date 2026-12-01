@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { controlArgs, enqueue, fadeArgs, findGroup, parseTarget, sceneArgs } from "../src/commands.ts"
+import { controlArgs, enqueue, fadeArgs, findGroup, parseTarget, roomSlotIds, sceneArgs } from "../src/commands.ts"
 import type { Command } from "../src/commands.ts"
 import { parseGroups } from "../src/huego.ts"
 
@@ -23,6 +23,27 @@ describe("findGroup", () => {
     assert.equal(findGroup(rooms, "abc")?.id, "abc")
     assert.equal(findGroup(rooms, "Kitchen"), null)
     assert.equal(findGroup(rooms, ""), null)
+  })
+})
+
+describe("roomSlotIds", () => {
+  const rooms = parseGroups(JSON.stringify([{ id: "a", name: "Office" }, { id: "b", name: "Kitchen" }]))
+
+  it("uses panel order until slots are pinned", () => {
+    for (const setting of [null, [], "Office"]) {
+      assert.deepEqual(roomSlotIds(rooms, setting), rooms.map(room => room.id))
+    }
+  })
+
+  it("keeps absent and reserved slots across reordering and removal", () => {
+    const slots = [" office ", "", "missing", "b", null]
+    assert.deepEqual(roomSlotIds(rooms.toReversed(), slots), ["a", "", "", "b", ""])
+    assert.deepEqual(roomSlotIds(rooms.filter(room => room.id === "b"), slots), ["", "", "", "b", ""])
+  })
+
+  it("accepts IDs across renames and leaves ambiguous names unbound", () => {
+    const renamed = rooms.map(room => ({ ...room, name: "Desk" }))
+    assert.deepEqual(roomSlotIds(renamed, ["Desk", "a", "b"]), ["", "a", "b"])
   })
 })
 

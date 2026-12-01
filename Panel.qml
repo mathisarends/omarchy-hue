@@ -78,6 +78,7 @@ Panel {
     ? [targetGroup, ...hueBridge.rooms.filter(room => room.id !== targetGroup.id)]
     : hueBridge.rooms
   readonly property var panelZones: showZones ? hueBridge.zones : []
+  readonly property var roomSlotIds: Hue.roomSlotIds(panelRooms, setting("roomSlots", []))
 
   Leadership {
     id: leadership
@@ -269,6 +270,10 @@ Panel {
 
   onOpenedChanged: {
     if (!opened) {
+      if (panel.loadedContent) {
+        panel.loadedContent.showingHelp = false
+        panel.loadedContent.sceneKey = ""
+      }
       return
     }
     hueBridge.refresh(true)

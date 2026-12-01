@@ -112,6 +112,15 @@ describe("parseKeymap", () => {
     assert.deepEqual(lookupKey(parseKeymap({ allOff: "" }), "a"), { type: "none" })
   })
 
+  it("supports rebinding help and preserves existing shortcuts on its default key", () => {
+    assert.deepEqual(lookupKey(parseKeymap(null), "?"), { type: "action", action: "help" })
+    assert.deepEqual(lookupKey(parseKeymap({ favorites: "?" }), "?"), { type: "favorite", index: 0 })
+    assert.deepEqual(lookupKey(parseKeymap({ rooms: "?" }), "?"), { type: "room", index: 0 })
+    const map = parseKeymap({ help: "F1" })
+    assert.equal(keyLabel(map, "help"), "F1")
+    assert.deepEqual(lookupKey(map, "?"), { type: "none" })
+  })
+
   it("gives a contested key to the first action and keeps actions over favorites", () => {
     const keymap = parseKeymap({ up: "j", favorites: "a s 1" })
     assert.deepEqual(lookupKey(keymap, "j"), { type: "action", action: "down" })
@@ -143,8 +152,9 @@ describe("labels", () => {
 
   it("shows effective room keys, including custom bindings and collisions", () => {
     const keymap = parseKeymap({ rooms: "1 F2", favorites: "1" })
-    assert.equal(roomKeyLabel(keymap, 0), "")
-    assert.equal(roomKeyLabel(keymap, 1), "F2")
-    assert.equal(roomKeyLabel(keymap, 5), "")
+    assert.equal(roomKeyLabel(keymap, ["office", "kitchen"], "office"), "")
+    assert.equal(roomKeyLabel(keymap, ["office", "kitchen"], "kitchen"), "F2")
+    assert.equal(roomKeyLabel(keymap, ["office", "office"], "office"), "F2")
+    assert.equal(roomKeyLabel(keymap, [], "kitchen"), "")
   })
 })

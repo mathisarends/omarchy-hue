@@ -55,6 +55,25 @@ export function findGroup(groups: Group[], name: string): Group | null {
   return groups.find((group) => group.id === key || group.name.toLowerCase() === key) ?? null
 }
 
+/** When slots are pinned, an absent room leaves its shortcut unused. */
+export function roomSlotIds(rooms: Group[], setting: unknown): string[] {
+  if (!Array.isArray(setting) || setting.length === 0) {
+    return rooms.map(room => room.id)
+  }
+  return setting.map(selector => {
+    if (typeof selector !== "string" || !selector.trim()) {
+      return ""
+    }
+    const key = selector.trim()
+    const byId = rooms.find(room => room.id === key)
+    if (byId) {
+      return byId.id
+    }
+    const matches = rooms.filter(room => room.name.toLowerCase() === key.toLowerCase())
+    return matches.length === 1 ? matches[0].id : ""
+  })
+}
+
 /** `huego <kind> update [id] <flags...> --json`; the home takes no id. */
 export function controlArgs(kind: GroupKind, id: string, flags: string[]): string[] {
   const target = kind === "home" ? [] : [id]
