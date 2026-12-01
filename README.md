@@ -4,6 +4,14 @@ Click the bulb in your Omarchy bar to control your Philips Hue lights. Each
 room has a dimmer and a scene picker. Changes made in the Hue app or at a
 wall switch show up in the panel through [huego](https://github.com/mathisarends/huego).
 
+<p align="center">
+  <img src="docs/hue-panel.png" width="430" alt="Hue panel showing dimmers for Office, Living room, Bedroom and the whole home.">
+  <br>
+  <em>Native panel with example rooms in the Nord theme.</em>
+  <br>
+  <a href="docs/hue-demo.html">Browser demo</a> · Choose “Download raw file” and open it locally.
+</p>
+
 ## Install
 
 Run this on your Omarchy machine to install the widget and huego v0.3.0.
@@ -28,18 +36,5 @@ again to update. [Manual install and upgrades](docs/install.md)
 Scroll over the bar icon to adjust brightness, right-click to switch the
 lights on or off, or middle-click for all off. Press `?` inside the panel
 to see all your shortcuts.
-
-<details>
-<summary>Try the controls in a browser demo</summary>
-
-This browser simulation has three example rooms. On your desktop the native
-panel uses your Omarchy theme and bar font.
-
-<img src="docs/hue-panel.gif" width="440" alt="The browser demo dims the living room, applies the Read scene, and switches on the bedroom.">
-
-Download [hue-demo.html](docs/hue-demo.html) with **Download raw file** on
-GitHub and open it in your browser. It works offline.
-
-</details>
 
 [Settings, favorites and shortcuts](docs/configuration.md) · [Development](docs/development.md) · [MIT license](LICENSE)

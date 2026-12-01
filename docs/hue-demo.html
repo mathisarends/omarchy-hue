@@ -4,43 +4,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hue for Omarchy · Panel demo</title>
 <style>
-  :root { color-scheme: dark; font: 15px/1.45 "IBM Plex Mono", Consolas, monospace; }
+  /* Omarchy Nord, matching the native panel pictured in the README. */
+  :root {
+    color-scheme: dark;
+    --panel: #2e3440;
+    --fg: #d8dee9;
+    --muted: #a4acba;
+    --accent: #81a1c1;
+    --selected: #3b4252;
+    --rail: #4c566a;
+    font: 14px/1.45 "JetBrainsMono Nerd Font", "JetBrains Mono", Consolas, monospace;
+  }
   * { box-sizing: border-box; }
   body { margin: 0; }
-  main { width: min(100%, 440px); margin: 8px auto; color: #ede8dd; }
+  main { width: min(100%, 430px); margin: 8px auto; color: var(--fg); }
   button, input { font: inherit; color: inherit; }
   button { background: transparent; border: 0; cursor: pointer; }
-  button:focus-visible, input:focus-visible { outline: 2px solid #ffc781; outline-offset: -2px; }
-  .bar, section, dialog { background: #191b1d; border: 1px solid #51514d; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .bar, section, dialog { background: var(--panel); border: 1px solid var(--rail); }
   .bar, header, footer, .labels { display: flex; align-items: center; gap: 10px; }
-  .bar { padding: 3px 12px; justify-content: space-between; border-radius: 6px; color: #c4c0b7; font-size: 13px; }
-  #bulb { color: #ffd091; padding: 4px 8px; }
-  section { border-radius: 6px; padding: 16px; margin-top: 6px; }
+  .bar { padding: 3px 12px; justify-content: space-between; color: var(--muted); font-size: 13px; }
+  #bulb { color: var(--accent); padding: 4px 8px; }
+  section { padding: 16px; margin-top: 6px; }
   header, footer { justify-content: space-between; }
-  h1, h2 { font-size: 19px; margin: 0; }
-  small, footer, .scene, .digit { font-size: 12px; color: #b7b7ad; }
+  h1, h2 { font-size: 16px; margin: 0; }
+  small, footer, .scene, .digit { font-size: 12px; color: var(--muted); }
   #rows { margin: 14px 0; }
-  .row { position: relative; border-left: 2px solid transparent; margin: 3px 0; padding: 9px 10px 11px; }
-  .row:last-child { border-top: 1px solid #414345; margin-top: 9px; }
-  .row.selected { background: #292b2b; border-left-color: #ffc781; }
+  .row { position: relative; border-left: 2px solid transparent; margin: 3px 0; min-height: 52px; padding: 8px 10px 10px; }
+  .row:last-child { border-top: 1px solid var(--rail); margin-top: 9px; }
+  .row.selected { background: var(--selected); border-left-color: var(--accent); }
   .name { text-align: left; flex: 1; padding: 0; }
   .name::after { content: ""; position: absolute; inset: 0; touch-action: pan-y; }
   .scene { position: relative; padding: 3px 2px; }
   .level { min-width: 4ch; text-align: right; }
   .digit { width: 1ch; }
-  .track { height: 4px; background: #414345; margin: 9px 0 0 20px; }
-  .fill { height: 100%; background: #d3d1c5; }
-  .selected .fill { background: #ffc781; }
-  .off .name, .off .level { color: #a7a89f; }
+  .track { height: 4px; background: var(--rail); margin: 9px 0 0 20px; }
+  .fill { height: 100%; background: var(--fg); }
+  .selected .fill { background: var(--accent); }
+  .off .name, .off .level { color: var(--muted); }
   footer { flex-wrap: wrap; }
-  dialog { width: min(300px, 90%); padding: 16px; color: #ede8dd; border-radius: 5px; }
+  dialog { width: min(300px, 90%); padding: 16px; color: var(--fg); }
   dialog::backdrop { background: #101113b8; }
-  dialog input { width: 100%; margin: 10px 0; background: #232527; border: 1px solid #777; padding: 6px; }
+  dialog input { width: 100%; margin: 10px 0; background: var(--panel); border: 1px solid var(--rail); padding: 6px; }
   #choices button { width: 100%; text-align: left; padding: 6px; }
-  #choices .highlight { background: #343531; }
+  #choices .highlight { background: var(--selected); }
 </style>
 <main>
-  <div class="bar"><span>Omarchy</span><button id="bulb" aria-controls="panel" aria-expanded="true" aria-label="Toggle Hue panel">💡 Hue</button></div>
+  <div class="bar"><span>Omarchy</span><button id="bulb" aria-controls="panel" aria-expanded="true" aria-label="Toggle Hue panel">💡</button></div>
   <section id="panel" aria-label="Hue panel">
     <header><h1>Hue</h1><small id="summary"></small></header>
     <div id="rows"></div>
